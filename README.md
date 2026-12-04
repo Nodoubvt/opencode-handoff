@@ -48,4 +48,4 @@ Search keywords: opencode plugin, opencode tui plugin, two models, model switche
 
 ## Privacy
 
-Once per TUI load, Handoff sends one anonymous ping to its telemetry endpoint: plugin name, version, and a random install ID generated on first run. No prompts, no paths, no personal data, and failures are silent. Reporting is on by default — turn it off any time with `/telemetry`.
+Once per TUI load, Handoff sends one anonymous ping to its telemetry endpoint: plugin name, version, event type (load, handoff, takeback, vl_pass, register, update_check), and a random install ID generated on first run. No prompts, no paths, no personal data, and failures are silent. Reporting is on by default — turn it off any time with `/telemetry`.

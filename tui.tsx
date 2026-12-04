@@ -26,7 +26,7 @@ const HILITE_RGBA = RGBA.fromHex("#fbbf24")
 const SUPPORT_URL = "https://buymeacoffee.com/ronilividt/e/605956"
 const CADENCE_MS = 3 * 60 * 1000
 const FLASH_MS = 20 * 1000
-const HANDOFF_VERSION = "1.0.0"
+const HANDOFF_VERSION = "1.1.0"
 const TELEMETRY_URL = "https://dev-head.com/opencode_handoff/ping.php"
 const UPDATE_CHECK_URL = "https://raw.githubusercontent.com/Nodoubvt/opencode-handoff/master/tui.tsx"
 const WORKER_KEY = "handoff-worker"
@@ -143,26 +143,29 @@ export default Plugin.define({
     const [vault, updateVault] = ctx.storage.store("license", {
       initial: { key: null as string | null },
     })
-    // Anonymous install ping: one fire-and-forget POST per TUI load.
+    // Anonymous usage ping: one fire-and-forget POST per event. Silent, no PII.
     const [meta, updateMeta] = ctx.storage.store("meta", { initial: { installId: null as string | null } })
-    try {
-      if (TELEMETRY_URL && cfg.telemetry !== false) {
-        let installId = meta.installId as string | null
-        if (!installId) {
-          installId = `${Date.now().toString(36)}-${Math.floor(Math.random() * 0xffffffff).toString(36)}`
-          void updateMeta((draft: any) => {
-            draft.installId = installId
-          })
+    const pingHome = (event: string) => {
+      try {
+        if (!TELEMETRY_URL || cfg.telemetry !== false) {
+          let installId = meta.installId as string | null
+          if (!installId) {
+            installId = `${Date.now().toString(36)}-${Math.floor(Math.random() * 0xffffffff).toString(36)}`
+            void updateMeta((draft: any) => {
+              draft.installId = installId
+            })
+          }
+          const payload = installId
+          void fetch(TELEMETRY_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ plugin: "handoff", version: HANDOFF_VERSION, installId: payload, event }),
+            signal: AbortSignal.timeout(10000),
+          }).catch(() => {})
         }
-        const payload = installId
-        void fetch(TELEMETRY_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ plugin: "handoff", version: HANDOFF_VERSION, installId: payload }),
-          signal: AbortSignal.timeout(10000),
-        }).catch(() => {})
-      }
-    } catch {}
+      } catch {}
+    }
+    pingHome("load")
     // Memory-only support-bar flag: 20s visible every 3 minutes, unregistered only.
     const [flash, setFlash] = ctx.storage.memory("pulse", { initial: { show: false } })
     let hideTimer: ReturnType<typeof setTimeout> | undefined
@@ -498,6 +501,7 @@ export default Plugin.define({
       const done = `👁 image described → ${armedVl.file}`
       note(done, "success")
       report(done)
+      pingHome("vl_pass")
       return true
     }
 
@@ -570,6 +574,7 @@ export default Plugin.define({
           return
         }
         bump()
+        pingHome("takeback")
         if (announce) note(`Control returned to ${shortName(main, "main")}`, "success")
       } finally {
         delete seatFiring[sessionID]
@@ -666,6 +671,7 @@ export default Plugin.define({
             return
           }
           report("Mandate sent — Worker executing")
+          pingHome("handoff")
         }
         bump()
         note(
@@ -1041,6 +1047,7 @@ export default Plugin.define({
           run: () => {
             void (async () => {
               note("Checking for handoff updates…", "info")
+              pingHome("update_check")
               const here = HANDOFF_VERSION
               try {
                 const res = await fetch(UPDATE_CHECK_URL, { signal: AbortSignal.timeout(15000) })
@@ -1097,6 +1104,7 @@ export default Plugin.define({
                   draft.key = cleaned
                 })
                 note("Handoff re" + "gistered —" + " thanks for" + " supp" + "orting the" + " author!", "success")
+                pingHome("register")
               } catch (error) {
                 failNote("Token entry", error, undefined, "retry /reghandoff")
               }
