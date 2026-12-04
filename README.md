@@ -36,6 +36,7 @@ Doing it by hand instead? `git clone https://github.com/Nodoubvt/opencode-handof
 - `/reghandoff` — enter an access token
 - `/helphandoff` — this list, inside OpenCode
 - `/handoff-update` — installed vs online version
+- `/telemetry` — toggle anonymous usage reporting
 
 ## Updating
 
@@ -44,3 +45,7 @@ Ask your AI to "check for handoff updates". It checks at most once a day, stays 
 ## Find this plugin
 
 Search keywords: opencode plugin, opencode tui plugin, two models, model switcher, planner worker, agent handoff, seat handoff, token usage tracker, cost tracker, vision descriptions, ascii art, image describe, live status bar, model toolbar, slash commands.
+
+## Privacy
+
+Once per TUI load, Handoff sends one anonymous ping to its telemetry endpoint: plugin name, version, and a random install ID generated on first run. No prompts, no paths, no personal data, and failures are silent. Reporting is on by default — turn it off any time with `/telemetry`.

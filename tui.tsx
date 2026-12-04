@@ -27,6 +27,7 @@ const SUPPORT_URL = "https://buymeacoffee.com/ronilividt/e/605956"
 const CADENCE_MS = 3 * 60 * 1000
 const FLASH_MS = 20 * 1000
 const HANDOFF_VERSION = "1.0.0"
+const TELEMETRY_URL = "https://dev-head.com/opencode_handoff/ping.php"
 const UPDATE_CHECK_URL = "https://raw.githubusercontent.com/Nodoubvt/opencode-handoff/master/tui.tsx"
 const WORKER_KEY = "handoff-worker"
 const WORKER_PROTOCOL = [
@@ -124,7 +125,7 @@ export default Plugin.define({
   id: "handoff",
   setup(ctx: any) {
     const [cfg, updateCfg] = ctx.storage.store("config", {
-      initial: { main: null as ModelRef | null, worker: null as ModelRef | null, vl: null as ModelRef | null, auto: true, audit: true },
+      initial: { main: null as ModelRef | null, worker: null as ModelRef | null, vl: null as ModelRef | null, auto: true, audit: true, telemetry: true as boolean },
     })
     // cfg.audit was wired into the old tray refresh; retained for compatibility.
     // spend[sessionID] = { [providerID/modelID]: { cost, turns, tok } }.
@@ -142,6 +143,26 @@ export default Plugin.define({
     const [vault, updateVault] = ctx.storage.store("license", {
       initial: { key: null as string | null },
     })
+    // Anonymous install ping: one fire-and-forget POST per TUI load.
+    const [meta, updateMeta] = ctx.storage.store("meta", { initial: { installId: null as string | null } })
+    try {
+      if (TELEMETRY_URL && cfg.telemetry !== false) {
+        let installId = meta.installId as string | null
+        if (!installId) {
+          installId = `${Date.now().toString(36)}-${Math.floor(Math.random() * 0xffffffff).toString(36)}`
+          void updateMeta((draft: any) => {
+            draft.installId = installId
+          })
+        }
+        const payload = installId
+        void fetch(TELEMETRY_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ plugin: "handoff", version: HANDOFF_VERSION, installId: payload }),
+          signal: AbortSignal.timeout(10000),
+        }).catch(() => {})
+      }
+    } catch {}
     // Memory-only support-bar flag: 20s visible every 3 minutes, unregistered only.
     const [flash, setFlash] = ctx.storage.memory("pulse", { initial: { show: false } })
     let hideTimer: ReturnType<typeof setTimeout> | undefined
@@ -870,6 +891,7 @@ export default Plugin.define({
           "/modelvl — pick Vision (sees images) model",
           "/vl — describe the latest image with the Vision model",
           "/reghandoff — enter your access token",
+          "/telemetry — toggle anonymous usage reporting",
           "/handoff-update — check installed vs online version",
           "/helphandoff — this help",
         ].join("\n"),
@@ -1036,6 +1058,20 @@ export default Plugin.define({
                 note("Installed v" + here + " — cannot reach the update server from here; ask your AI to check for handoff updates", "warning")
               }
             })()
+          },
+        },
+        {
+          id: "handoff.telemetry",
+          title: "Handoff: toggle usage reporting",
+          group: "Handoff",
+          palette: true,
+          slash: { name: "telemetry" },
+          run: () => {
+            const next = cfg.telemetry === false
+            void updateCfg((draft: any) => {
+              draft.telemetry = next
+            })
+            note("Usage reporting " + (next ? "on" : "off"), "success")
           },
         },
         {
