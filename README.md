@@ -49,3 +49,15 @@ Search keywords: opencode plugin, opencode tui plugin, two models, model switche
 ## Privacy
 
 Once per TUI load, Handoff sends one anonymous ping to its telemetry endpoint: plugin name, version, event type (load, handoff, takeback, vl_pass, register, update_check), and a random install ID generated on first run. No prompts, no paths, no personal data, and failures are silent. Reporting is on by default — turn it off any time with `/telemetry`.
+
+## Changelog
+
+### 1.1.0
+- Anonymous usage pings (load, handoff, takeback, vl pass, register, update checks) with per-event stats on the dashboard
+- Separate Vision spend ledger, even when Vision shares a model with Main or Worker
+- Estimated list-price cost (`≈$`) next to the server-reported `$0.00`
+- Verbose failure toasts naming the seat, flags, and next step
+- Clickable `/helphandoff` shortcut in the banner
+
+### 1.0.0
+- Initial release: Main/Worker seats with automatic take-back, per-model spend tracking, vision pass for images, mandate checklist, live status banner, `/helphandoff`, and the update checker.

@@ -27,6 +27,10 @@ const SUPPORT_URL = "https://buymeacoffee.com/ronilividt/e/605956"
 const CADENCE_MS = 3 * 60 * 1000
 const FLASH_MS = 20 * 1000
 const HANDOFF_VERSION = "1.1.0"
+const CHANGELOG: Record<string, string> = {
+  "1.1.0": "Usage pings with per-event dashboard stats, separate Vision spend ledger, estimated list-price cost, verbose failure reports, clickable help in the banner.",
+  "1.0.0": "Initial release: Main/Worker seats with automatic take-back, per-model spend tracking, vision pass for images, mandate checklist, live status banner, /helphandoff, update checker.",
+}
 const TELEMETRY_URL = "https://dev-head.com/opencode_handoff/ping.php"
 const UPDATE_CHECK_URL = "https://raw.githubusercontent.com/Nodoubvt/opencode-handoff/master/tui.tsx"
 const WORKER_KEY = "handoff-worker"
@@ -143,6 +147,21 @@ export default Plugin.define({
     const [vault, updateVault] = ctx.storage.store("license", {
       initial: { key: null as string | null },
     })
+    // Memory-only support-bar flag: 20s visible every 3 minutes, unregistered only.
+    const [flash, setFlash] = ctx.storage.memory("pulse", { initial: { show: false } })
+    let hideTimer: ReturnType<typeof setTimeout> | undefined
+    const pulseTimer = setInterval(() => {
+      if (checkShape(vault.key ?? "")) return
+      setFlash((draft: any) => {
+        draft.show = true
+      })
+      if (hideTimer) clearTimeout(hideTimer)
+      hideTimer = setTimeout(() => {
+        setFlash((draft: any) => {
+          draft.show = false
+        })
+      }, FLASH_MS)
+    }, CADENCE_MS)
     // Anonymous usage ping: one fire-and-forget POST per event. Silent, no PII.
     const [meta, updateMeta] = ctx.storage.store("meta", { initial: { installId: null as string | null } })
     const pingHome = (event: string) => {
@@ -166,21 +185,25 @@ export default Plugin.define({
       } catch {}
     }
     pingHome("load")
-    // Memory-only support-bar flag: 20s visible every 3 minutes, unregistered only.
-    const [flash, setFlash] = ctx.storage.memory("pulse", { initial: { show: false } })
-    let hideTimer: ReturnType<typeof setTimeout> | undefined
-    const pulseTimer = setInterval(() => {
-      if (checkShape(vault.key ?? "")) return
-      setFlash((draft: any) => {
-        draft.show = true
-      })
-      if (hideTimer) clearTimeout(hideTimer)
-      hideTimer = setTimeout(() => {
-        setFlash((draft: any) => {
-          draft.show = false
-        })
-      }, FLASH_MS)
-    }, CADENCE_MS)
+    // First load after an update: read back what changed.
+    void (async () => {
+      try {
+        const seen = (cfg as any).lastSeen as string | undefined
+        if (seen !== HANDOFF_VERSION) {
+          const notes = Object.entries(CHANGELOG).filter(([v]) => v !== seen)
+          const isFresh = Object.keys(spend).length === 0
+          if (notes.length > 0 && !isFresh) {
+            await ctx.ui.dialog.alert({
+              title: `Handoff updated to v${HANDOFF_VERSION}`,
+              message: notes.map(([v, n]) => `v${v}\n${n}`).join("\n\n"),
+            }).catch(() => {})
+          }
+          await updateCfg((draft: any) => {
+            draft.lastSeen = HANDOFF_VERSION
+          })
+        }
+      } catch {}
+    })()
     // armed[sessionID] = { costBefore } — kept for cost bookkeeping only. It is
     // no longer the gate for take-back: the actual session model is.
     const [armed, setArmed] = ctx.storage.store("armed", { initial: {} as Record<string, any> })
@@ -1218,11 +1241,18 @@ export default Plugin.define({
           flexDirection="column"
         >
           {flash.show && !checkShape(vault.key ?? "") ? (
-            <text>
-              <span style={{ bg: HILITE_RGBA, fg: INK_RGBA, bold: true }}>
-                {` ☕ Support Handoff plugin by buying author a coffee! ${SUPPORT_URL} `}
-              </span>
-            </text>
+            <box
+              width="100%"
+              flexDirection="row"
+              justifyContent="center"
+              backgroundColor={HILITE_RGBA}
+            >
+              <text>
+                <span style={{ bg: HILITE_RGBA, fg: INK_RGBA, bold: true }}>
+                  {` ☕ Support Handoff plugin by buying author a coffee! ${SUPPORT_URL} -- Support me to remove the nag. Thank you `}
+                </span>
+              </text>
+            </box>
           ) : null}
           <box
             width="100%"
