@@ -23,6 +23,7 @@ const DONE_RGBA = RGBA.fromHex("#4ade80")
 const DIM_RGBA = RGBA.fromHex("#71717a")
 const INK_RGBA = RGBA.fromHex("#1c1917")
 const HANDOFF_VERSION = "1.0.0"
+const UPDATE_CHECK_URL = "https://raw.githubusercontent.com/Nodoubvt/opencode-handoff/master/tui.tsx"
 const WORKER_KEY = "handoff-worker"
 const WORKER_PROTOCOL = [
   "You are the Worker executor, NOT the planner. Main already researched the task, decided the approach, created the todo list, and wrote a detailed numbered instruction file. Your job is execution only.",
@@ -850,6 +851,7 @@ export default Plugin.define({
           "/modelvl — pick Vision (sees images) model",
           "/vl — describe the latest image with the Vision model",
           "/reghandoff — enter your access token",
+          "/handoff-update — check installed vs online version",
           "/helphandoff — this help",
         ].join("\n"),
       })
@@ -987,6 +989,33 @@ export default Plugin.define({
           slash: { name: "helphandoff" },
           run: () => {
             void showHelp()
+          },
+        },
+        {
+          id: "handoff.update-check",
+          title: "Handoff: check for updates",
+          group: "Handoff",
+          palette: true,
+          slash: { name: "handoff-update" },
+          run: () => {
+            void (async () => {
+              const here = HANDOFF_VERSION
+              try {
+                const res = await fetch(UPDATE_CHECK_URL)
+                if (!res.ok) throw new Error("HTTP " + res.status)
+                const text = await res.text()
+                const match = text.match(/HANDOFF_VERSION\s*=\s*["']([^"']+)["']/)
+                const online = match ? match[1] : null
+                if (!online) {
+                  note("Installed v" + here + " — online version unreadable; ask your AI to check for handoff updates", "warning")
+                  return
+                }
+                if (online === here) note("Handoff v" + here + " — up to date", "success")
+                else note("Update available: installed v" + here + ", online v" + online + " — ask your AI to pull it", "warning")
+              } catch (error) {
+                note("Installed v" + here + " — cannot reach the update server from here; ask your AI to check for handoff updates", "warning")
+              }
+            })()
           },
         },
         {

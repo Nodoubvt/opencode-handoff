@@ -35,10 +35,11 @@ Doing it by hand instead? `git clone https://github.com/Nodoubvt/opencode-handof
 - `/vl` — describe the latest attached image right now
 - `/reghandoff` — enter an access token
 - `/helphandoff` — this list, inside OpenCode
+- `/handoff-update` — installed vs online version
 
 ## Updating
 
-Ask your AI to "check for handoff updates". It checks at most once a day, stays silent when you're current, and only updates with your explicit okay — then restart OpenCode to load it.
+Ask your AI to "check for handoff updates". It checks at most once a day, stays silent when you're current, and only updates with your explicit okay — then restart OpenCode to load it. Or run `/handoff-update` inside OpenCode for an instant installed-vs-online comparison (the agent-side daily check remains the fallback when the sandbox has no network).
 
 ## Find this plugin
 
