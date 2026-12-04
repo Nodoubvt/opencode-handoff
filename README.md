@@ -32,3 +32,11 @@ Windows path: `C:\Users\<you>\.config\opencode\plugins\handoff`. Requires OpenCo
 ## Updating
 
 Ask your AI to "check for handoff updates". It compares the remote tip against the stamped version, tells you what's new, and only pulls with your explicit okay — then restart the TUI to load it.
+
+## Automatic update checks
+
+A marker file in your OS temp dir named `handoff-update-check.txt` records the last check time (ISO timestamp plus the remote hash seen). Update checks run at most once per 24 hours — at session start, or whenever you ask your AI to check:
+- If the marker is fresher than 24h, no network call happens at all.
+- If current, the marker is refreshed and nothing else happens, silently.
+- If an update exists, your AI shows you what's new and asks whether to pull. Nothing is pulled without your explicit okay.
+- After a pull, restart the TUI to load the new plugin code.
