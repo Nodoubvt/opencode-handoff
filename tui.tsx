@@ -22,6 +22,10 @@ const WORKER_RGBA = RGBA.fromHex("#e879f9")
 const DONE_RGBA = RGBA.fromHex("#4ade80")
 const DIM_RGBA = RGBA.fromHex("#71717a")
 const INK_RGBA = RGBA.fromHex("#1c1917")
+const HILITE_RGBA = RGBA.fromHex("#fbbf24")
+const SUPPORT_URL = "https://buymeacoffee.com/ronilividt/e/605956"
+const CADENCE_MS = 3 * 60 * 1000
+const FLASH_MS = 20 * 1000
 const HANDOFF_VERSION = "1.0.0"
 const UPDATE_CHECK_URL = "https://raw.githubusercontent.com/Nodoubvt/opencode-handoff/master/tui.tsx"
 const WORKER_KEY = "handoff-worker"
@@ -138,6 +142,21 @@ export default Plugin.define({
     const [vault, updateVault] = ctx.storage.store("license", {
       initial: { key: null as string | null },
     })
+    // Memory-only support-bar flag: 20s visible every 3 minutes, unregistered only.
+    const [flash, setFlash] = ctx.storage.memory("pulse", { initial: { show: false } })
+    let hideTimer: ReturnType<typeof setTimeout> | undefined
+    const pulseTimer = setInterval(() => {
+      if (checkShape(vault.key ?? "")) return
+      setFlash((draft: any) => {
+        draft.show = true
+      })
+      if (hideTimer) clearTimeout(hideTimer)
+      hideTimer = setTimeout(() => {
+        setFlash((draft: any) => {
+          draft.show = false
+        })
+      }, FLASH_MS)
+    }, CADENCE_MS)
     // armed[sessionID] = { costBefore } — kept for cost bookkeeping only. It is
     // no longer the gate for take-back: the actual session model is.
     const [armed, setArmed] = ctx.storage.store("armed", { initial: {} as Record<string, any> })
@@ -999,9 +1018,10 @@ export default Plugin.define({
           slash: { name: "handoff-update" },
           run: () => {
             void (async () => {
+              note("Checking for handoff updates…", "info")
               const here = HANDOFF_VERSION
               try {
-                const res = await fetch(UPDATE_CHECK_URL)
+                const res = await fetch(UPDATE_CHECK_URL, { signal: AbortSignal.timeout(15000) })
                 if (!res.ok) throw new Error("HTTP " + res.status)
                 const text = await res.text()
                 const match = text.match(/HANDOFF_VERSION\s*=\s*["']([^"']+)["']/)
@@ -1153,6 +1173,13 @@ export default Plugin.define({
         <box
           flexDirection="column"
         >
+          {flash.show && !checkShape(vault.key ?? "") ? (
+            <text>
+              <span style={{ bg: HILITE_RGBA, fg: INK_RGBA, bold: true }}>
+                {` ☕ Support Handoff plugin by buying author a coffee! ${SUPPORT_URL} `}
+              </span>
+            </text>
+          ) : null}
           <box
             width="100%"
             flexDirection="row"
@@ -1161,8 +1188,8 @@ export default Plugin.define({
           >
             <text>
               <span style={{ bg: bannerBg(), fg: INK_RGBA, bold: true }}>
+                {`── ${bannerLabel()}${focusKey() === refKey(workerOf()) || focusKey() === refKey(mainOf()) ? " *" : ""} is now Active · ${bannerStatus()} ── `}
                 <span onMouseDown={() => void showHelp()}>{`/helphandoff`}</span>
-                {` ── ${bannerLabel()} is now Active · ${bannerStatus()} ──`}
               </span>
             </text>
           </box>
@@ -1184,7 +1211,7 @@ export default Plugin.define({
               }
               onMouseDown={() => void pickModel("main", props.sessionID)}
             >
-              {"Main  : "}{roleStats("main").text} {roleName("main")} {roleStats("main").rest}
+              {focusKey() === refKey(mainOf()) ? "* " : "  "}{"Main  : "}{roleStats("main").text} {roleName("main")} {roleStats("main").rest}
             </span>
           </text>
           <text>
@@ -1196,7 +1223,7 @@ export default Plugin.define({
               }
               onMouseDown={() => void pickModel("worker", props.sessionID)}
             >
-              Worker: {roleStats("worker").text} {roleName("worker")} {roleStats("worker").rest}
+              {driving() ? "* " : "  "}Worker: {roleStats("worker").text} {roleName("worker")} {roleStats("worker").rest}
               {driving() ? " ●" : ""}
             </span>
           </text>
@@ -1210,7 +1237,7 @@ export default Plugin.define({
                 }
                 onMouseDown={() => void pickModel("vl", props.sessionID)}
               >
-                Vision: {visionStats().text} {vlName()} {visionStats().rest}
+                {focusKey() === refKey(vlOf()) ? "* " : "  "}Vision: {visionStats().text} {vlName()} {visionStats().rest}
                 {focusKey() === refKey(vlOf()) ? " ●" : ""}
               </span>
             </text>
@@ -1240,6 +1267,8 @@ export default Plugin.define({
       })
       if (typeof removeSlot === "function") removeSlot()
       if (typeof removeHomeHint === "function") removeHomeHint()
+      clearInterval(pulseTimer)
+      if (hideTimer) clearTimeout(hideTimer)
       clearInterval(tickTimer)
     }
   },
