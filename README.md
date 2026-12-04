@@ -1,42 +1,45 @@
-# Handoff — OpenCode TUI plugin
+# Handoff for OpenCode
 
-Two-seat driving for OpenCode: a Main model plans, a Worker model executes, and the seat returns automatically. Version: **1.0.0**.
+**Two AI helpers are better than one.** Handoff gives your OpenCode a smart planner and a fast doer that swap seats automatically — and shows you what each one spends. Version: **1.0.0**.
 
-## Install (tell your AI)
+## Install in 30 seconds
 
-> "Install the handoff plugin from https://github.com/Nodoubvt/opencode-handoff — clone it into the OpenCode plugins dir (`~/.config/opencode/plugins/handoff`), then restart the TUI."
+Tell your AI:
 
-Manual equivalent:
+> "Install the handoff plugin from https://github.com/Nodoubvt/opencode-handoff"
 
-```sh
-git clone https://github.com/Nodoubvt/opencode-handoff ~/.config/opencode/plugins/handoff
-```
+That's it. It clones the plugin into your OpenCode plugins folder. Then:
 
-Windows path: `C:\Users\<you>\.config\opencode\plugins\handoff`. Requires OpenCode V2. After installing, restart the TUI and run `/model1`, `/model2` (and `/modelvl` for vision) to pick your models.
+1. Restart OpenCode.
+2. Run `/model1` to pick your planner, `/model2` to pick your doer (and `/modelvl` if you want image descriptions).
+3. Just chat. The planner hands work to the doer and takes over again when it's done.
 
-## What it does
+Doing it by hand instead? `git clone https://github.com/Nodoubvt/opencode-handoff` into your OpenCode `plugins` folder (`~/.config/opencode/plugins/handoff` — on Windows `C:\Users\<you>\.config\opencode\plugins\handoff`). Needs OpenCode V2.
 
-- **Main / Worker seats** — Main plans, Worker executes. `/handoff` sends a mandate (write it to a file first, then pass the path); control auto-returns when the worker's turn ends. `/takeback` pulls the seat back anytime, `/auto` toggles automatic pass-off.
-- **Per-model spend tracking** — every row shows `$` server cost, turn count, tokens, and an `≈$` list-price estimate from catalog rates, with a turn-share percentage. A separate ledger keeps Vision-pass spend apart even when it shares a model.
-- **Vision pass** — when you attach an image and the driving model can't see images, the seat detours to your Vision model, which writes a description plus ASCII-art presentation to `handoff-vl-*.md`, then the seat returns. Pick it with `/modelvl`, force a pass with `/vl`.
-- **Mandate checklist** — multi-line mandates render as steps with completer credit; done steps count down 60s then drop off.
-- **Live banner** — full-width bar naming the active model and its live status (`working… Ns` / outcome). Click the `/helphandoff` prefix to open help.
-- **Help** — `/helphandoff` lists all commands; the home screen points at it.
-- **Keys** — `/reghandoff` stores an access token for supporter builds.
-- **Verbose failures** — every error toast carries the seat, in-flight flags, and session status plus the next step.
+## What you get
+
+- **A planner and a doer.** You talk to the planner. When there's real work, the doer jumps in, finishes it, and hands back. You never switch models yourself.
+- **A spend readout per model.** Every model gets its own line showing dollars, turns, and tokens used, so you can see at a glance where your usage goes.
+- **Image help.** Paste an image and, if your model can't see pictures, a vision helper steps in, describes it, draws a text-art version, and saves both to a file.
+- **A live status bar.** Always shows which model is active and what it's doing right now, second by second.
+- **Checklists that clean up after themselves.** Big jobs show their steps with who finished each one; finished steps fade away on their own.
+- **Help everywhere.** Type `/helphandoff` any time for the full command list. New here? The home screen tells you exactly that.
+- **Errors that explain themselves.** If a handoff fails, the message says what happened, what state things are in, and what to try next.
 
 ## Commands
 
-`/handoff` `/takeback` `/auto` `/model1` (`/m1`) `/model2` (`/m2`) `/modelvl` `/vl` `/reghandoff` `/helphandoff`
+- `/handoff` — give the doer a job (write the job to a file first, then pass the path)
+- `/takeback` — take control back yourself, any time
+- `/auto` — turn automatic hand-offs on or off
+- `/model1` — pick your planner · `/model2` — pick your doer · `/modelvl` — pick your vision helper
+- `/vl` — describe the latest attached image right now
+- `/reghandoff` — enter an access token
+- `/helphandoff` — this list, inside OpenCode
 
 ## Updating
 
-Ask your AI to "check for handoff updates". It compares the remote tip against the stamped version, tells you what's new, and only pulls with your explicit okay — then restart the TUI to load it.
+Ask your AI to "check for handoff updates". It checks at most once a day, stays silent when you're current, and only updates with your explicit okay — then restart OpenCode to load it.
 
-## Automatic update checks
+## Find this plugin
 
-A marker file in your OS temp dir named `handoff-update-check.txt` records the last check time (ISO timestamp plus the remote hash seen). Update checks run at most once per 24 hours — at session start, or whenever you ask your AI to check:
-- If the marker is fresher than 24h, no network call happens at all.
-- If current, the marker is refreshed and nothing else happens, silently.
-- If an update exists, your AI shows you what's new and asks whether to pull. Nothing is pulled without your explicit okay.
-- After a pull, restart the TUI to load the new plugin code.
+Search keywords: opencode plugin, opencode tui plugin, two models, model switcher, planner worker, agent handoff, seat handoff, token usage tracker, cost tracker, vision descriptions, ascii art, image describe, live status bar, model toolbar, slash commands.
