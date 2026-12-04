@@ -2,6 +2,8 @@
 
 **Two AI helpers are better than one.** Handoff gives your OpenCode a smart planner and a fast doer that swap seats automatically — and shows you what each one spends. Version: **1.0.0**.
 
+![Handoff plugin in action](handoff_ss.png)
+
 ## Install in 30 seconds
 
 Tell your AI:
