@@ -56,7 +56,7 @@ Once per TUI load, Handoff sends one anonymous ping to its telemetry endpoint: p
 ## Changelog
 
 ### 1.2.0
-- New `/handoffswap` command swaps the Main (model1) and Worker (model2) models for the current project and moves the seat to the new Main.
+- New `/handoffswap` command swaps the Main (model1) and Worker (model2) models for the current project and moves the seat to the new Main. Also: per-project Main/Worker/Vision picks, and new sessions are seeded onto Main at creation.
 
 ### 1.1.0
 - Anonymous usage pings (load, handoff, takeback, vl pass, register, update checks) with per-event stats on the dashboard

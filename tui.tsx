@@ -29,7 +29,7 @@ const FLASH_MS = 20 * 1000
 const HANDOFF_VERSION = "1.2.0"
 const CHANGELOG: Record<string, string> = {
   "1.2.0":
-    "New /handoffswap command swaps the Main (model1) and Worker (model2) models for the current project and moves the seat to the new Main.",
+    "New /handoffswap command swaps the Main (model1) and Worker (model2) models for the current project and moves the seat to the new Main. Also: per-project Main/Worker/Vision picks, and new sessions are seeded onto Main at creation.",
   "1.1.0": "Usage pings with per-event dashboard stats, separate Vision spend ledger, estimated list-price cost, verbose failure reports, clickable help in the banner.",
   "1.0.0": "Initial release: Main/Worker seats with automatic take-back, per-model spend tracking, vision pass for images, mandate checklist, live status banner, /helphandoff, update checker.",
 }
