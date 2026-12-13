@@ -26,8 +26,10 @@ const HILITE_RGBA = RGBA.fromHex("#fbbf24")
 const SUPPORT_URL = "https://buymeacoffee.com/ronilividt/e/605956"
 const CADENCE_MS = 3 * 60 * 1000
 const FLASH_MS = 20 * 1000
-const HANDOFF_VERSION = "1.1.0"
+const HANDOFF_VERSION = "1.2.0"
 const CHANGELOG: Record<string, string> = {
+  "1.2.0":
+    "New /handoffswap command swaps the Main (model1) and Worker (model2) models for the current project and moves the seat to the new Main.",
   "1.1.0": "Usage pings with per-event dashboard stats, separate Vision spend ledger, estimated list-price cost, verbose failure reports, clickable help in the banner.",
   "1.0.0": "Initial release: Main/Worker seats with automatic take-back, per-model spend tracking, vision pass for images, mandate checklist, live status banner, /helphandoff, update checker.",
 }
@@ -129,7 +131,17 @@ export default Plugin.define({
   id: "handoff",
   setup(ctx: any) {
     const [cfg, updateCfg] = ctx.storage.store("config", {
-      initial: { main: null as ModelRef | null, worker: null as ModelRef | null, vl: null as ModelRef | null, auto: true, audit: true, telemetry: true as boolean },
+      initial: {
+        main: null as ModelRef | null,
+        worker: null as ModelRef | null,
+        vl: null as ModelRef | null,
+        // Per-project seat picks; the global fields above stay as the fallback
+        // for projects that have not picked their own seats yet.
+        profiles: {} as Record<string, { main?: ModelRef | null; worker?: ModelRef | null; vl?: ModelRef | null }>,
+        auto: true,
+        audit: true,
+        telemetry: true as boolean,
+      },
     })
     // cfg.audit was wired into the old tray refresh; retained for compatibility.
     // spend[sessionID] = { [providerID/modelID]: { cost, turns, tok } }.
@@ -268,9 +280,22 @@ export default Plugin.define({
       report(`${action} failed`)
     }
 
-    const mainOf = (): ModelRef => cfg.main ?? DEFAULT_MAIN
-    const workerOf = (): ModelRef => cfg.worker ?? DEFAULT_WORKER
-    const vlOf = (): ModelRef | undefined => toRef(cfg.vl)
+    // Seat picks are per project. Worktrees of the same project share a key;
+    // the directory is the fallback when a project id is unavailable.
+    const projectKey = (): string => {
+      try {
+        const loc = ctx.location ?? ctx.data.location.default?.()
+        const id = loc?.project?.id
+        return typeof id === "string" && id ? id : String(loc?.directory ?? "global")
+      } catch {
+        return "global"
+      }
+    }
+    const profileOf = (): { main?: ModelRef | null; worker?: ModelRef | null; vl?: ModelRef | null } =>
+      ((cfg as any).profiles ?? {})[projectKey()] ?? {}
+    const mainOf = (): ModelRef => profileOf().main ?? cfg.main ?? DEFAULT_MAIN
+    const workerOf = (): ModelRef => profileOf().worker ?? cfg.worker ?? DEFAULT_WORKER
+    const vlOf = (): ModelRef | undefined => toRef(profileOf().vl ?? cfg.vl)
 
     const rateFor = async (ref: ModelRef | undefined): Promise<{ input: number; output: number }> => {
       const key = refKey(ref)
@@ -708,7 +733,34 @@ export default Plugin.define({
     }
 
     const pendingStarts: Record<string, { cost: number; model?: string }> = {}
+    // A fresh session keeps whatever model OpenCode started it on, which need
+    // not be the configured Main seat. Seed the new session onto Main at
+    // creation so the toolbar's Main row and the active model agree from the
+    // first turn. Only an explicit /model1 pick is authoritative; child
+    // sessions are left alone so Worker/VL flows keep their own model.
+    const seededOnStart: Record<string, boolean> = {}
     const offs = [
+      ctx.data.on("session.created", (event: any) => {
+        const sessionID = event?.data?.sessionID
+        if (!sessionID || seededOnStart[sessionID] || event?.data?.parentID) return
+        seededOnStart[sessionID] = true
+        if (!profileOf().main && !cfg.main) return
+        const main = mainOf()
+        void (async () => {
+          try {
+            if (refKey(sessionModel(sessionID)) === refKey(main)) return
+            await ctx.client.session.switchModel({
+              sessionID,
+              model: { providerID: main.providerID, id: main.id },
+            })
+            report(`Main → ${shortName(main, "main")} (session start)`)
+            bump()
+          } catch (error) {
+            delete seededOnStart[sessionID]
+            failNote("Session start", error, sessionID, "could not start on Main; switch manually", "warning")
+          }
+        })()
+      }),
       ctx.data.on("session.model.selected", () => {
         report("Model switched")
         bump()
@@ -860,13 +912,50 @@ export default Plugin.define({
       note(`Main → ${shortName(main, "")} (seat moved)`, "success")
     }
 
+    // Persist a seat pick under the current project. Seed the other two seats
+    // from what is effective now so the first pick does not silently change them.
+    const setSeat = async (role: "main" | "worker" | "vl", ref: ModelRef) => {
+      const key = projectKey()
+      await updateCfg((draft: any) => {
+        draft.profiles ??= {}
+        const profile = (draft.profiles[key] ??= {})
+        profile.main ??= mainOf()
+        profile.worker ??= workerOf()
+        profile.vl ??= vlOf()
+        profile[role] = ref
+      })
+    }
+
+    // Swap the Main (model1) and Worker (model2) picks for this project.
+    // Captures the effective picks first (profile, falling back to global
+    // config/defaults) so swapping before any explicit pick still exchanges
+    // the models actually in effect. Moves the current session seat to the
+    // new Main so planning continues on the swapped-in model immediately.
+    const swapModels = async (sessionID?: string) => {
+      const oldMain = mainOf()
+      const oldWorker = workerOf()
+      if (refKey(oldMain) === refKey(oldWorker)) {
+        failNote("Swap models", "same model", sessionID, "pick two different models with /model1 and /model2", "warning")
+        return
+      }
+      const key = projectKey()
+      await updateCfg((draft: any) => {
+        draft.profiles ??= {}
+        const profile = (draft.profiles[key] ??= {})
+        profile.main = oldWorker
+        profile.worker = oldMain
+      })
+      report(`Swapped models — Main ${shortName(oldWorker, "")} · Worker ${shortName(oldMain, "")}`)
+      note(`Models swapped — Main: ${shortName(oldWorker, "")} · Worker: ${shortName(oldMain, "")}`, "success")
+      bump()
+      if (sessionID) await moveSeatToMain(sessionID, oldWorker)
+    }
+
     const pickModel = async (role: "main" | "worker" | "vl", sessionID?: string, preset?: string) => {
       if (preset && preset.trim()) {
         const resolved = await resolveModelText(preset)
         if (resolved) {
-          await updateCfg((draft: any) => {
-            draft[role] = resolved
-          })
+          await setSeat(role, resolved)
           if (role === "main" && sessionID) await moveSeatToMain(sessionID, resolved)
           else if (role === "worker" && sessionID) await handoff(sessionID)
           else note(`${role === "main" ? "Main" : role === "worker" ? "Worker" : "Vision"} → ${shortName(resolved, "")}`, "success")
@@ -894,9 +983,7 @@ export default Plugin.define({
         if (!raw) return
         const ref = toRef(typeof raw === "string" ? JSON.parse(raw) : raw)
         if (!ref) return
-        await updateCfg((draft: any) => {
-          draft[role] = ref
-        })
+        await setSeat(role, ref)
         if (role === "main" && sessionID) await moveSeatToMain(sessionID, ref)
         else if (role === "worker" && sessionID) await handoff(sessionID)
         else if (role === "worker")
@@ -915,9 +1002,10 @@ export default Plugin.define({
           "/handoff — hand the seat to Worker with a mandate file",
           "/takeback — return the seat to Main",
           "/auto — toggle automatic pass-off",
-          "/model1 — pick Main (planner) model",
-          "/model2 — pick Worker (executor) model",
-          "/modelvl — pick Vision (sees images) model",
+          "/handoffswap — swap Main (model1) and Worker (model2) models",
+          "/model1 — pick Main (planner) model for this project",
+          "/model2 — pick Worker (executor) model for this project",
+          "/modelvl — pick Vision (sees images) model for this project",
           "/vl — describe the latest image with the Vision model",
           "/reghandoff — enter your access token",
           "/telemetry — toggle anonymous usage reporting",
@@ -978,6 +1066,18 @@ export default Plugin.define({
               draft.auto = next
             })
             note(`Auto handoff ${next ? "on" : "off"}`)
+          },
+        },
+        {
+          id: "handoff.swap",
+          title: "Handoff: swap Main and Worker models",
+          group: "Handoff",
+          palette: true,
+          slash: { name: "handoffswap" },
+          run: () => {
+            const route = ctx.ui.router.current()
+            if (route.type === "session") void swapModels(route.sessionID)
+            else void swapModels()
           },
         },
         {

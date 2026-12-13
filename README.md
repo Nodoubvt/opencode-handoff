@@ -1,6 +1,6 @@
 # Handoff for OpenCode
 
-**Two AI helpers are better than one.** Handoff gives your OpenCode a smart planner and a fast doer that swap seats automatically — and shows you what each one spends. Version: **1.0.0**.
+**Two AI helpers are better than one.** Handoff gives your OpenCode a smart planner and a fast doer that swap seats automatically — and shows you what each one spends. Version: **1.2.0**.
 
 ![Handoff plugin in action](handoff_ss.png)
 
@@ -33,6 +33,7 @@ Doing it by hand instead? `git clone https://github.com/Nodoubvt/opencode-handof
 - `/handoff` — give the doer a job (write the job to a file first, then pass the path)
 - `/takeback` — take control back yourself, any time
 - `/auto` — turn automatic hand-offs on or off
+- `/handoffswap` — swap your planner (model1) and doer (model2) models
 - `/model1` — pick your planner · `/model2` — pick your doer · `/modelvl` — pick your vision helper
 - `/vl` — describe the latest attached image right now
 - `/reghandoff` — enter an access token
@@ -53,6 +54,9 @@ Search keywords: opencode plugin, opencode tui plugin, two models, model switche
 Once per TUI load, Handoff sends one anonymous ping to its telemetry endpoint: plugin name, version, event type (load, handoff, takeback, vl_pass, register, update_check), and a random install ID generated on first run. No prompts, no paths, no personal data, and failures are silent. Reporting is on by default — turn it off any time with `/telemetry`.
 
 ## Changelog
+
+### 1.2.0
+- New `/handoffswap` command swaps the Main (model1) and Worker (model2) models for the current project and moves the seat to the new Main.
 
 ### 1.1.0
 - Anonymous usage pings (load, handoff, takeback, vl pass, register, update checks) with per-event stats on the dashboard
